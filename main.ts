@@ -60,6 +60,7 @@ if (named.length < 1 || named.length > 100) {
 }
 
 const counted: string[] = [];
+const seen: Set<string> = new Set();
 for (const item of named) {
   if (typeof item !== "string" || item.length === 0 || item.length > 2048) {
     bail("every item must be a string of 1..2048 characters");
@@ -67,7 +68,11 @@ for (const item of named) {
   if (!PAGE.test(item) && !SLUG.test(item)) {
     bail(`item is neither a make.fun bounty address nor a slug: ${item.slice(0, 60)}`);
   }
-  if (counted.includes(item)) bail(`duplicate bounty: ${item}`);
+  // The house counts a URL and its bare-slug shorthand as the same bounty,
+  // so dedupe on the slug form, not the raw string.
+  const key: string = item.replace(PAGE, "").replace(/^www\./, "");
+  if (seen.has(key)) bail(`duplicate bounty: ${item}`);
+  seen.add(key);
   counted.push(item);
 }
 
