@@ -26,7 +26,7 @@ function bail(why: string): never {
 }
 
 function loadDoc(): Record<string, unknown> {
-  const path = isAbsolute(process.env.BOUNTY_FILE ?? "")
+  const path: string = isAbsolute(process.env.BOUNTY_FILE ?? "")
     ? resolve(process.env.BOUNTY_FILE as string)
     : join(BOT_DIR, "BOUNTY.json");
   let bytes: string;
@@ -41,16 +41,28 @@ function loadDoc(): Record<string, unknown> {
       bail("top level must be a JSON object");
     }
     return doc as Record<string, unknown>;
-  } catch {
-    bail("not valid JSON");
+  } catch (err) {
+    // V8 reports syntax errors as "…(line N column M)" or "… at position N";
+    // surface whichever landed so a rejected hand-in points at its own typo.
+    const message: string = (err as Error).message;
+    const at = /\(line (\d+) column (\d+)\)/.exec(message);
+    const pos = /at position (\d+)/.exec(message);
+    const where = at
+      ? `line ${at[1]} column ${at[2]}`
+      : pos
+        ? `offset ${pos[1]} (${message.slice(0, message.indexOf(" at position "))})`
+        : message;
+    bail(`not valid JSON at ${path}: ${where}`);
   }
 }
 
 const doc = loadDoc();
 
 // Either a "bounties" list or the single-bounty "url" shorthand, never both.
-const list = Array.isArray(doc.bounties) ? (doc.bounties as unknown[]) : null;
-const single =
+const list: unknown[] | null = Array.isArray(doc.bounties)
+  ? (doc.bounties as unknown[])
+  : null;
+const single: string[] | null =
   typeof doc.url === "string" && doc.url.length > 0 ? [doc.url] : null;
 if (list && single) bail('name "bounties" or "url", not both');
 const named = list ?? single;
