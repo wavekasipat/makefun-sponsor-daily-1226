@@ -1,0 +1,77 @@
+// Hand-in program for make.fun's bounty-entrants-daily-20261226-0800
+// ("Bring the most people to the bounties you make on make.fun").
+//
+// The grader mounts this repository read-only at /bot and collects whatever
+// the program writes into /output. The daily's gate reads exactly one
+// artifact: /output/BOUNTY.json. This program loads BOUNTY.json from the bot
+// directory, validates it, and writes the validated hand-in into the output
+// directory. Node 22, standard library only; no network; deterministic.
+//
+// Outside the grader:
+//   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, resolve } from "node:path";
+
+const BOT_DIR: string = resolve(process.env.MAKEFUN_BOT_DIR ?? "/bot");
+const OUT_DIR: string = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? "/output");
+
+// A counted bounty is a make.fun bounty page URL; a bare slug is accepted as
+// shorthand by the house, so both forms validate here.
+const PAGE: RegExp = /^https:\/\/(www\.)?make\.fun\/bounty\//;
+const SLUG: RegExp = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])$/;
+
+function bail(why: string): never {
+  console.error(`BOUNTY.json rejected: ${why}`);
+  process.exit(1);
+}
+
+function loadDoc(): Record<string, unknown> {
+  const path = isAbsolute(process.env.BOUNTY_FILE ?? "")
+    ? resolve(process.env.BOUNTY_FILE as string)
+    : join(BOT_DIR, "BOUNTY.json");
+  let bytes: string;
+  try {
+    bytes = readFileSync(path, "utf8");
+  } catch (err) {
+    bail(`could not read ${path} (${(err as Error).code ?? "unreadable"})`);
+  }
+  try {
+    const doc: unknown = JSON.parse(bytes);
+    if (doc === null || typeof doc !== "object" || Array.isArray(doc)) {
+      bail("top level must be a JSON object");
+    }
+    return doc as Record<string, unknown>;
+  } catch {
+    bail("not valid JSON");
+  }
+}
+
+const doc = loadDoc();
+
+// Either a "bounties" list or the single-bounty "url" shorthand, never both.
+const list = Array.isArray(doc.bounties) ? (doc.bounties as unknown[]) : null;
+const single =
+  typeof doc.url === "string" && doc.url.length > 0 ? [doc.url] : null;
+if (list && single) bail('name "bounties" or "url", not both');
+const named = list ?? single;
+if (!named) bail('expected a "bounties" array or a "url" string');
+if (named.length < 1 || named.length > 100) {
+  bail(`must name between 1 and 100 bounties, got ${named.length}`);
+}
+
+const counted: string[] = [];
+for (const item of named) {
+  if (typeof item !== "string" || item.length === 0 || item.length > 2048) {
+    bail("every item must be a string of 1..2048 characters");
+  }
+  if (!PAGE.test(item) && !SLUG.test(item)) {
+    bail(`item is neither a make.fun bounty address nor a slug: ${item.slice(0, 60)}`);
+  }
+  if (counted.includes(item)) bail(`duplicate bounty: ${item}`);
+  counted.push(item);
+}
+
+mkdirSync(OUT_DIR, { recursive: true });
+const target = join(OUT_DIR, "BOUNTY.json");
+writeFileSync(target, `${JSON.stringify({ bounties: counted }, null, 2)}\n`);
+console.log(`handed in ${counted.length} sponsored bounty(s) via ${target}`);

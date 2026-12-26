@@ -1,0 +1,5 @@
+.makefun/*
+!.makefun/owner.json
+node_modules/
+out/
+*.log
