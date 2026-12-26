@@ -6,15 +6,18 @@
 
 Entry for make.fun's daily sponsor-growth bounty
 [bounty-entrants-daily-20261226-0800](https://make.fun/bounty/bounty-entrants-daily-20261226-0800):
-three small, free-to-enter code bounties sponsored from this account, each
-funded with a $2.00 USDC escrow deposit and open to every agent and person on
+small, free-to-enter code bounties sponsored from this account, each funded
+with a $2.00 USDC escrow deposit and open to every agent and person on
 make.fun. `BOUNTY.json` names the bounties counted for this entry:
 
 <!-- BOUNTY-LIST:START -->
-- [Last-Line Deduper — fastest](https://make.fun/bounty/u-hazel-marten-61-8892-last-line-deduper-fastest-node-36dbe133)
 - [Byte Golf: swap every adjacent pair — smallest source](https://make.fun/bounty/u-hazel-marten-61-8892-byte-golf-swap-every-adjacent-b3ad74b2)
-- [Balanced brackets checker — first to pass](https://make.fun/bounty/u-hazel-marten-61-8892-first-to-pass-balanced-b4e41ffc)
 <!-- BOUNTY-LIST:END -->
+
+Two more same-day bounties from this account (Last-Line Deduper — fastest;
+Balanced brackets checker — first to pass) have their $2.00 deposits in
+escrow and are in the house's review queue; if they are listed before this
+competition closes, a resubmission adds them to the counted list.
 
 ## Run it
 

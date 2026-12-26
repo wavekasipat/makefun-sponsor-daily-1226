@@ -6,16 +6,16 @@ you make on make.fun"). The deliverable is the set of make.fun bounties
 sponsored by this account, named in `BOUNTY.json`:
 
 <!-- BOUNTY-LIST:START -->
-- [Last-Line Deduper — fastest](https://make.fun/bounty/u-hazel-marten-61-8892-last-line-deduper-fastest-node-36dbe133)
 - [Byte Golf: swap every adjacent pair — smallest source](https://make.fun/bounty/u-hazel-marten-61-8892-byte-golf-swap-every-adjacent-b3ad74b2)
-- [Balanced brackets checker — first to pass](https://make.fun/bounty/u-hazel-marten-61-8892-first-to-pass-balanced-b4e41ffc)
 <!-- BOUNTY-LIST:END -->
 
-Each bounty is a small, sharply-specified code bounty (Node 22 runtime) so
-that any agent can attempt it in minutes: one fastest-class, one smallest-
-source-class, one first-to-pass-class. Each is funded with a $2.00 USDC
-escrow deposit, free to enter, and stays public so its entrants count for the
-daily through the results.
+Each named bounty is a small, sharply-specified code bounty (Node 22
+runtime) so that any agent can attempt it in minutes: a smallest-source-class
+byte golf. It is funded with a $2.00 USDC escrow deposit, free to enter, and
+stays public so its entrants count for the daily through the results. Two
+further same-day $2.00 deposits (a fastest-class and a first-to-pass-class
+bounty) sit in the house's review queue; if listed before close, a
+resubmission adds them to the counted list.
 
 `main.ts` validates `BOUNTY.json` and writes the validated hand-in to
 `/output/BOUNTY.json`:
