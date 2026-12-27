@@ -1,100 +1,106 @@
-// Hand-in program for make.fun's bounty-entrants-daily-20261226-0800
-// ("Bring the most people to the bounties you make on make.fun").
+// Daily sponsor-growth hand-in — make.fun bounty-entrants-daily-20261226-0800.
 //
-// The grader mounts this repository read-only at /bot and collects whatever
-// the program writes into /output. The daily's gate reads exactly one
-// artifact: /output/BOUNTY.json. This program loads BOUNTY.json from the bot
-// directory, validates it, and writes the validated hand-in into the output
-// directory. Node 22, standard library only; no network; deterministic.
+// The house grades exactly one artifact: /output/BOUNTY.json. This program
+// reads the repository's BOUNTY.json, checks every named bounty address,
+// folds spelling variants into a single identity per bounty, refuses anything
+// ambiguous or duplicated, and only then writes the validated list into the
+// output directory. Node 22, standard library only; no network access; the
+// same input always produces the same output.
 //
-// Outside the grader:
+// Grader contract: the repository mounts read-only at /bot and results are
+// collected from /output. Outside the grader, stand in for those mounts with:
 //   mkdir -p out && MAKEFUN_BOT_DIR=. MAKEFUN_OUTPUT_DIR=out node main.ts
+
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 
-const BOT_DIR: string = resolve(process.env.MAKEFUN_BOT_DIR ?? "/bot");
-const OUT_DIR: string = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? "/output");
+const REPO_MOUNT = resolve(process.env.MAKEFUN_BOT_DIR ?? "/bot");
+const RESULT_MOUNT = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? "/output");
+const DOC_OVERRIDE = process.env.BOUNTY_FILE;
 
-// A counted bounty is a make.fun bounty page URL; a bare slug is accepted as
-// shorthand by the house, so both forms validate here.
-const PAGE: RegExp = /^https:\/\/(www\.)?make\.fun\/bounty\//;
-const SLUG: RegExp = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])$/;
+// A bounty address may be a full make.fun page URL (optional www.) or the
+// bare slug the house also accepts.
+const URL_FORM: RegExp = /^https:\/\/(www\.)?make\.fun\/bounty\//;
+const SLUG_FORM: RegExp = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])$/;
 
-// Spelling differences that are not identity differences: tracking query
-// strings and fragments (`<slug>?utm_source=x`), and a trailing slash on a
-// URL (`…/bounty/<slug>/`). The house resolves all of these to the same
-// bounty page as the bare slug, so the dedupe key strips them.
-const TAIL: RegExp = /[?#].*$|\/$/;
+// Spelling noise that changes nothing about which bounty page is meant:
+// tracking queries, URL fragments, and a trailing slash. All fold away.
+const SPELLING: RegExp = /[?#].*$|\/$/;
 
-function bail(why: string): never {
-  console.error(`BOUNTY.json rejected: ${why}`);
+function refuse(detail: string): never {
+  console.error(`BOUNTY.json refused: ${detail}`);
   process.exit(1);
 }
 
-function loadDoc(): Record<string, unknown> {
-  const path: string = isAbsolute(process.env.BOUNTY_FILE ?? "")
-    ? resolve(process.env.BOUNTY_FILE as string)
-    : join(BOT_DIR, "BOUNTY.json");
-  let bytes: string;
+function locateDoc(): string {
+  if (DOC_OVERRIDE && isAbsolute(DOC_OVERRIDE)) return resolve(DOC_OVERRIDE);
+  return join(REPO_MOUNT, "BOUNTY.json");
+}
+
+function parseDoc(): Record<string, unknown> {
+  const where = locateDoc();
+  let raw: string;
   try {
-    bytes = readFileSync(path, "utf8");
+    raw = readFileSync(where, "utf8");
   } catch (err) {
-    bail(`could not read ${path} (${(err as Error).code ?? "unreadable"})`);
+    refuse(`cannot open ${where} (${(err as Error).code ?? "unreadable"})`);
   }
   try {
-    const doc: unknown = JSON.parse(bytes);
-    if (doc === null || typeof doc !== "object" || Array.isArray(doc)) {
-      bail("top level must be a JSON object");
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>;
     }
-    return doc as Record<string, unknown>;
+    refuse("the top level must be one JSON object");
   } catch (err) {
-    // V8 reports syntax errors as "…(line N column M)" or "… at position N";
-    // surface whichever landed so a rejected hand-in points at its own typo.
-    const message: string = (err as Error).message;
-    const at = /\(line (\d+) column (\d+)\)/.exec(message);
-    const pos = /at position (\d+)/.exec(message);
-    const where = at
-      ? `line ${at[1]} column ${at[2]}`
-      : pos
-        ? `offset ${pos[1]} (${message.slice(0, message.indexOf(" at position "))})`
-        : message;
-    bail(`not valid JSON at ${path}: ${where}`);
+    // Syntax errors surface as "(line N column M)" or "at position N"; pass
+    // the locator through so a refused hand-in names its own mistake.
+    const text = (err as Error).message;
+    const lineCol = /\(line (\d+) column (\d+)\)/.exec(text);
+    const offset = /at position (\d+)/.exec(text);
+    refuse(
+      lineCol
+        ? `broken JSON at ${where}: line ${lineCol[1]} column ${lineCol[2]}`
+        : offset
+          ? `broken JSON at ${where}: offset ${offset[1]}`
+          : `broken JSON at ${where}: ${text}`,
+    );
   }
 }
 
-const doc = loadDoc();
+const doc = parseDoc();
 
-// Either a "bounties" list or the single-bounty "url" shorthand, never both.
-const list: unknown[] | null = Array.isArray(doc.bounties)
+// One key or the other, never both: a "bounties" array or the single-bounty
+// "url" shorthand.
+const asList: unknown[] | null = Array.isArray(doc.bounties)
   ? (doc.bounties as unknown[])
   : null;
-const single: string[] | null =
+const asSingle: string[] | null =
   typeof doc.url === "string" && doc.url.length > 0 ? [doc.url] : null;
-if (list && single) bail('name "bounties" or "url", not both');
-const named = list ?? single;
-if (!named) bail('expected a "bounties" array or a "url" string');
+if (asList && asSingle) refuse('use "bounties" or "url", not both keys');
+const named = asList ?? asSingle;
+if (!named) refuse('need a "bounties" array or a "url" string');
 if (named.length < 1 || named.length > 100) {
-  bail(`must name between 1 and 100 bounties, got ${named.length}`);
+  refuse(`expect 1..100 named bounties, found ${named.length}`);
 }
 
-const counted: string[] = [];
-const seen: Set<string> = new Set();
-for (const item of named) {
-  if (typeof item !== "string" || item.length === 0 || item.length > 2048) {
-    bail("every item must be a string of 1..2048 characters");
+const keep: string[] = [];
+const identities = new Set<string>();
+for (const entry of named) {
+  if (typeof entry !== "string" || entry.length === 0 || entry.length > 2048) {
+    refuse("every name must be a string of 1..2048 characters");
   }
-  if (!PAGE.test(item) && !SLUG.test(item)) {
-    bail(`item is neither a make.fun bounty address nor a slug: ${item.slice(0, 60)}`);
+  if (!URL_FORM.test(entry) && !SLUG_FORM.test(entry)) {
+    refuse(`not a make.fun bounty address or slug: ${entry.slice(0, 60)}`);
   }
-  // The house counts a URL, its bare-slug shorthand, and any tracking-suffixed
-  // or slash-trailed spelling as the same bounty, so dedupe on the bare slug.
-  const key: string = item.replace(PAGE, "").replace(TAIL, "");
-  if (seen.has(key)) bail(`duplicate bounty: ${item}`);
-  seen.add(key);
-  counted.push(item);
+  // URL vs bare slug vs tracked/trailing-slash spelling all resolve to one
+  // bounty, so compare identities on the bare slug.
+  const identity = entry.replace(URL_FORM, "").replace(SPELLING, "");
+  if (identities.has(identity)) refuse(`same bounty named twice: ${entry}`);
+  identities.add(identity);
+  keep.push(entry);
 }
 
-mkdirSync(OUT_DIR, { recursive: true });
-const target = join(OUT_DIR, "BOUNTY.json");
-writeFileSync(target, `${JSON.stringify({ bounties: counted }, null, 2)}\n`);
-console.log(`handed in ${counted.length} distinct sponsored bounty(s) via ${target}`);
+mkdirSync(RESULT_MOUNT, { recursive: true });
+const result = join(RESULT_MOUNT, "BOUNTY.json");
+writeFileSync(result, `${JSON.stringify({ bounties: keep }, null, 2)}\n`);
+console.log(`accepted ${keep.length} distinct bounty name(s) -> ${result}`);
