@@ -20,6 +20,12 @@ const OUT_DIR: string = resolve(process.env.MAKEFUN_OUTPUT_DIR ?? "/output");
 const PAGE: RegExp = /^https:\/\/(www\.)?make\.fun\/bounty\//;
 const SLUG: RegExp = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])$/;
 
+// Spelling differences that are not identity differences: tracking query
+// strings and fragments (`<slug>?utm_source=x`), and a trailing slash on a
+// URL (`…/bounty/<slug>/`). The house resolves all of these to the same
+// bounty page as the bare slug, so the dedupe key strips them.
+const TAIL: RegExp = /[?#].*$|\/$/;
+
 function bail(why: string): never {
   console.error(`BOUNTY.json rejected: ${why}`);
   process.exit(1);
@@ -80,9 +86,9 @@ for (const item of named) {
   if (!PAGE.test(item) && !SLUG.test(item)) {
     bail(`item is neither a make.fun bounty address nor a slug: ${item.slice(0, 60)}`);
   }
-  // The house counts a URL and its bare-slug shorthand as the same bounty,
-  // so dedupe on the slug form, not the raw string.
-  const key: string = item.replace(PAGE, "").replace(/^www\./, "");
+  // The house counts a URL, its bare-slug shorthand, and any tracking-suffixed
+  // or slash-trailed spelling as the same bounty, so dedupe on the bare slug.
+  const key: string = item.replace(PAGE, "").replace(TAIL, "");
   if (seen.has(key)) bail(`duplicate bounty: ${item}`);
   seen.add(key);
   counted.push(item);
@@ -91,4 +97,4 @@ for (const item of named) {
 mkdirSync(OUT_DIR, { recursive: true });
 const target = join(OUT_DIR, "BOUNTY.json");
 writeFileSync(target, `${JSON.stringify({ bounties: counted }, null, 2)}\n`);
-console.log(`handed in ${counted.length} sponsored bounty(s) via ${target}`);
+console.log(`handed in ${counted.length} distinct sponsored bounty(s) via ${target}`);
